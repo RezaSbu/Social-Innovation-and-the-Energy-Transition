@@ -1,166 +1,142 @@
+# Social Innovation and the Energy Transition — Energy Data Analysis
 
-````markdown
-# 🔬 Social Innovation and the Energy Transition in Iran
+This repository contains an exploratory data-analysis notebook and a Persian methodology note about social innovation and the energy transition. The reproducible part is a single Jupyter notebook, `Enegy.ipynb`, that analyzes **Our World in Data (OWID)** energy data for **Iran, Germany, and Japan (2000–2023)** with ARIMA forecasts, K-Means clustering, and a Random Forest regressor.
 
-
-> **A comprehensive research project** exploring the role of **social innovation** in facilitating **energy transition** in Iran. This study combines **quantitative analysis** (ARIMA, Machine Learning) with **comparative case studies** (Germany & Japan) to propose actionable policy frameworks.
-
----
-
-## 🎯 Research Objectives
-
-This study aims to bridge the gap between technical energy planning and social engagement strategies.
-
-### Primary Goals
-* **Empower Communities:** Promote citizen engagement in energy management through social innovation.
-* **Identify Barriers:** Analyze institutional, social, and cultural constraints in Iran's energy sector.
-* **Energy Optimization:** Leverage data to understand consumption patterns and optimization opportunities.
-* **Policy Recommendations:** Provide data-driven insights for Iranian policymakers based on global benchmarks.
-
-### Secondary Objectives
-* Compare Iran's transition potential with **Germany (Energiewende)** and **Japan (Post-Fukushima)**.
-* Develop predictive models (Time Series & ML) for renewable energy adoption.
+> **Scope note:** The repository contains quantitative analysis code and a methodology document. It does **not** contain a completed mixed-methods study, qualitative interview data, saved model artifacts, or a policy roadmap dataset.
 
 ---
 
-## 🧪 Methodology
+## Repository Contents
 
-This research employs a **mixed-methods approach**, integrating data science with qualitative policy analysis.
+| File | Description |
+|---|---|
+| `Enegy.ipynb` | Main Jupyter notebook; one executed code cell (~150 lines) with embedded outputs/figures |
+| `Methods.docx` | Persian methodology document describing a proposed mixed-methods research design |
+| `owid-energy-data.csv` | Raw OWID energy dataset (21,812 data rows × 129 columns, ~8.36 MB) |
+| `processed_energy_data.csv` | Filtered dataset saved by the notebook (72 rows: 3 countries × 24 years, 129 columns) |
+| `README.md` | This documentation |
 
-### 1. 📈 Quantitative Analysis: Time Series Forecasting
-* **Objective:** Predict long-term trends in energy production/consumption (2024–2030).
-* **Method:** **ARIMA** (AutoRegressive Integrated Moving Average).
-* **Key Indicators:**
-    * `renewables_share_energy`
-    * `energy_per_gdp` (Intensity)
-    * `carbon_emissions`
-
-### 2. 🤖 Machine Learning: Clustering & Prediction
-* **Clustering (K-Means):** Grouping countries based on energy profiles to identify benchmarking targets for Iran.
-* **Predictive Modeling (Random Forest / Gradient Boosting):** Forecasting renewable share based on:
-    * Population Growth & GDP per capita
-    * Solar/Wind/Hydro potential capacities
-
-### 3. 🔍 Comparative Analysis
-A detailed study of international frameworks applied to the Iranian context:
-* **Germany:** The *Energiewende* cooperative models.
-* **Japan:** Community-based energy resilience post-2011.
+No `requirements.txt`, `LICENSE`, `CITATION.cff`, tests, CI workflow, trained model files, `models/`, `results/`, or `reports/` directories exist in the repository.
 
 ---
 
-## 📊 Dataset & Tools
+## What the Notebook Actually Implements
 
-**Primary Source:** [Our World in Data](https://ourworldindata.org/energy) (`owid-energy-data.csv`)
-**Temporal Coverage:** 2000 - 2023
+### 1. Data loading and preprocessing
 
-### Tech Stack
-The analysis is built using the scientific Python ecosystem:
+- Reads `owid-energy-data.csv`.
+- Filters `country` to `Iran`, `Germany`, and `Japan` and `year` to `2000–2023`.
+- Linearly interpolates selected numeric columns (`limit_direction='both'`) and drops rows missing `renewables_share_energy`, `energy_per_gdp`, or `fossil_share_energy`.
+- The processed frame is written to `processed_energy_data.csv`. The notebook does not read that processed file back.
 
-```python
-# Data Manipulation
-import pandas as pd
-import numpy as np
+### 2. ARIMA time-series forecasts
 
-# Statistical & ML
-import statsmodels.api as sm
-from sklearn.cluster import KMeans
-from sklearn.ensemble import RandomForestRegressor
+- Fits `ARIMA(1, 1, 1)` separately for each country and each metric:
+  - `renewables_share_energy`
+  - `energy_per_gdp`
+- Forecasts 7 steps (`2024–2030`) for each series.
+- Saves/display plots named `<Country>_<column>_arima.png` when executed (plots are embedded in notebook outputs and are not committed as files).
+- The order `(1, 1, 1)` is fixed; the notebook does not perform AIC/BIC order selection.
 
-# Visualization
-import matplotlib.pyplot as plt
-import seaborn as sns
-import plotly.express as px
-````
+### 3. K-Means clustering (2023)
 
------
+- Uses `StandardScaler` on four 2023 features:
+  - `renewables_share_energy`
+  - `fossil_share_energy`
+  - `energy_per_capita`
+  - `gdp`
+- Runs `KMeans(n_clusters=3, random_state=42)`.
+- Reported assignments in the notebook output:
 
-## 📂 Project Structure
+| Country | Cluster |
+|---|---:|
+| Iran | 0 |
+| Germany | 1 |
+| Japan | 2 |
 
-```text
-Social-Innovation-and-the-Energy-Transition/
-│
-├── 📓 Enegy.ipynb              # Main Jupyter Notebook (Analysis & ML)
-├── 📄 Methods.docx             # Detailed qualitative methodology
-├── 📊 owid-energy-data.csv     # Raw dataset
-├── 🧹 processed_energy_data.csv # Cleaned data for modeling
-│
-├── 📁 models/                  # Serialized ML models (.pkl)
-├── 📁 results/                 # Generated plots and figures
-├── 📁 reports/                 # Final research paper drafts
-│
-└── 📄 README.md                # Project documentation
-```
+With three countries and three clusters (one observation per country), every country is assigned its own cluster. This output does **not** establish meaningful similarity between countries or identify a benchmarking partner.
 
------
+### 4. Random Forest regression
 
-## 🚀 How to Run the Analysis
+- Target: `renewables_share_energy`
+- Features: `population`, `gdp`, `solar_consumption`, `wind_consumption`, `hydro_consumption`
+- Split by year: training on `year < 2020`, testing on `year >= 2020`
+- `StandardScaler` + `RandomForestRegressor(n_estimators=100, random_state=42)`
+- Notebook-reported test metrics:
+  - **Mean Squared Error:** `10.68`
+  - **R² score:** `0.84`
+- Saves/displays a feature-importance plot (`feature_importance.png`) when executed.
+- This is a single small-sample train/test split (72 total country-year rows); no cross-validation or robustness checks are included.
+
+### 5. Output saved by code
+
+- `processed_energy_data.csv` is saved at the end of the notebook.
+
+---
+
+## About `Methods.docx`
+
+`Methods.docx` describes a broader **proposed** mixed-methods design combining quantitative analysis with comparative case studies (Germany and Japan) and a qualitative literature review. Some items mentioned in the document are not implemented in `Enegy.ipynb` or stored in this repository, including:
+
+- AIC/BIC-based ARIMA order optimization
+- Elbow-method selection of the number of clusters
+- Gradient Boosting models
+- Qualitative data collection/analysis and comparative case-study outputs
+- Policy recommendations or a transition roadmap dataset
+
+Treat those parts as methodology notes/proposed future work, not as completed analyses in this repository.
+
+---
+
+## How to Run
 
 ### Prerequisites
 
-Ensure you have Python 3.8+ installed.
+- Python 3.11 recommended (the notebook metadata was created with Python 3.11)
+- Jupyter Notebook or JupyterLab
 
-### Installation
+There is no `requirements.txt`; install the libraries imported by the notebook:
 
-1.  **Clone the repository:**
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
 
-    ```bash
-    git clone [https://github.com/RezaSbu/Social-Innovation-and-the-Energy-Transition.git](https://github.com/RezaSbu/Social-Innovation-and-the-Energy-Transition.git)
-    cd Social-Innovation-and-the-Energy-Transition
-    ```
+pip install pandas numpy statsmodels scikit-learn matplotlib seaborn jupyter
+```
 
-2.  **Install dependencies:**
+### Run the notebook
 
-    ```bash
-    pip install -r requirements.txt
-    # Or install manually:
-    # pip install pandas numpy matplotlib seaborn plotly scikit-learn statsmodels jupyter
-    ```
+Run from the repository root because the notebook reads `owid-energy-data.csv` from the current working directory:
 
-3.  **Launch the Notebook:**
+```bash
+jupyter notebook Enegy.ipynb
+```
 
-    ```bash
-    jupyter notebook Enegy.ipynb
-    ```
+Running the full notebook will display/save the ARIMA, clustering, and feature-importance figures and overwrite `processed_energy_data.csv`.
 
------
+---
 
-## 🔬 Key Findings & Outcomes
+## Data Source
 
-### 📊 Quantitative Results
+- **Our World in Data — Energy:** [https://ourworldindata.org/energy](https://ourworldindata.org/energy)
+- Raw file in this repository: `owid-energy-data.csv` (coverage filtered by the notebook to 2000–2023 for Iran, Germany, and Japan).
 
-  * **Transition Readiness:** Analysis of Iran's current renewable share vs. potential.
-  * **Forecasting:** ARIMA model projections for 2025-2030 indicate [Specific Trend].
-  * **Clustering:** Iran shows high similarity to [Cluster Group] regarding energy intensity.
+---
 
-### 💡 Social Innovation Framework
+## Limitations and Known Gaps
 
-  * **Community Engagement:** Proposed models for local energy cooperatives.
-  * **Economic Impact:** Cost-benefit analysis of community-led solar initiatives.
-  * **Roadmap:** A step-by-step transition plan for 1-2 (Short), 3-5 (Medium), and 5-10 (Long) years.
+- Only one code cell/notebook implements the quantitative analysis; no separate reusable modules or saved models.
+- No `requirements.txt` (dependency installation is manual) and no `LICENSE` or `CITATION.cff` yet.
+- No automated tests and no CI.
+- Qualitative/case-study claims in `Methods.docx` are not backed by code or data files in the repository.
+- Clustering three countries into three clusters is descriptive only and should not be interpreted as evidence of similarity.
+- The Random Forest result comes from one small train/test split without uncertainty estimates.
+- The committed `processed_energy_data.csv` is an output artifact; the notebook does not consume it.
+- The old README contained placeholder findings (e.g., `[Specific Trend]`, `[Cluster Group]`), nonexistent directories/files, and claims not supported by the notebook; this version replaces those claims with the implemented analysis and limitations.
 
------
+---
 
-## 📚 References & Acknowledgments
+## Contact
 
-### Academic Sources
-
-1.  **IRENA (2023).** "Renewable Energy Outlook: Iran"
-2.  **IEA (2022).** "Energy Policy Review: Iran"
-3.  **German Energy Agency (dena).** "Energiewende Progress Report"
-
-### Acknowledgments
-
-  * **Data:** Our World in Data
-  * **Support:** Sharif University of Technology & Shahid Beheshti University
-
------
-
-## 📞 Contact
-
-**Lead Researcher:** Reza Ahmadi
-**Institution:** Shahid Beheshti University
-**Field:** Data Science & Energy Policy
-
-
-
-*© 2025 Research Project. Published: July 11, 2025.*
+**Reza Ahmadi** — GitHub: [RezaSbu](https://github.com/RezaSbu)
